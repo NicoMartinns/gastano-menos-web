@@ -13,10 +13,11 @@ services:
       - VITE_API_URL=http://localhost:8080
 
   web-prod:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ${WEB_IMAGE:-gastano-web}:${IMAGE_TAG:-prod}
     ports:
       - "80:80"
     profiles:
       - prod
+
+# Esse compose serve para rodar a aplicação em ambiente de desenvolvimento, com hot reload e debug,
+# ou seja, para rodar a aplicação localmente, sem precisar buildar a imagem docker.

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client'
+import { netExpense, sumAmounts } from '../utils/transactionAmounts'
 import { useAuth } from '../auth/context'
 import NewTransactionModal from '../components/NewTransactionModal'
 import CategoryChart from '../components/CategoryChart'
@@ -125,31 +126,15 @@ export default function Dashboard() {
       return true
     })
 
-  const totalIncome = filteredTransactions
-    .filter(t => t.Type === 'INCOME')
-    .reduce((acc, t) => acc + t.Amount, 0)
-
-  const totalExpense = filteredTransactions
-    .filter(t => t.Type === 'EXPENSE')
-    .reduce((acc, t) => acc + t.Amount, 0)
-
+  const totalIncome = sumAmounts(filteredTransactions, 'INCOME')
+  const totalExpense = netExpense(filteredTransactions)
   const balance = totalIncome - totalExpense
-
-  const paidExpense = filteredTransactions
-    .filter(t => t.Type === 'EXPENSE' && new Date(t.Date) <= today)
-    .reduce((acc, t) => acc + t.Amount, 0)
-
-  const unpaidExpense = filteredTransactions
-    .filter(t => t.Type === 'EXPENSE' && new Date(t.Date) > today)
-    .reduce((acc, t) => acc + t.Amount, 0)
-  
-  const paidIncome = filteredTransactions
-  .filter(t => t.Type === 'INCOME' && new Date(t.Date) <= today)
-  .reduce((acc, t) => acc + t.Amount, 0)
-
-  const unpaidIncome = filteredTransactions
-    .filter(t => t.Type === 'INCOME' && new Date(t.Date) > today)
-    .reduce((acc, t) => acc + t.Amount, 0)
+  const paid = filteredTransactions.filter(t => new Date(t.Date) <= today)
+  const unpaid = filteredTransactions.filter(t => new Date(t.Date) > today)
+  const paidExpense = netExpense(paid)
+  const unpaidExpense = netExpense(unpaid)
+  const paidIncome = sumAmounts(paid, 'INCOME')
+  const unpaidIncome = sumAmounts(unpaid, 'INCOME')
 
   return (
     <div className="min-h-screen bg-gray-950 text-white">
@@ -348,6 +333,7 @@ export default function Dashboard() {
                       <p className="text-xs text-gray-500">
                         {t.Date.split('T')[0].split('-').reverse().join('/')} · {t.CategoryName}
                         {t.IsRecurring && ' · Recorrente'}
+                        {t.Type === 'EXPENSE' && t.Amount > 0 && ' · Estorno/crédito'}
                       </p>
                       {t.PaymentMethod && (
                         <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-xs font-medium ${paymentColors[t.PaymentMethod]}`}>
@@ -356,8 +342,8 @@ export default function Dashboard() {
                       )}
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
-                      <span className={`text-sm font-semibold whitespace-nowrap ${t.Type === 'INCOME' ? 'text-green-400' : 'text-red-400'}`}>
-                        {t.Type === 'EXPENSE' ? '- ' : '+ '}{formatCurrency(t.Amount)}
+                      <span className={`text-sm font-semibold whitespace-nowrap ${t.Amount > 0 ? 'text-green-400' : 'text-red-400'}`}>
+                        {t.Amount < 0 ? '- ' : '+ '}{formatCurrency(Math.abs(t.Amount))}
                       </span>
                       <button onClick={() => setEditingTransaction(t)}
                         className="text-gray-600 hover:text-violet-400 transition-colors opacity-0 group-hover:opacity-100 text-sm">

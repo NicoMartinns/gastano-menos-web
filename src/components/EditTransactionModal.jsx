@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import api from '../api/client'
+import { signedAmount } from '../utils/transactionAmounts'
 
 export default function EditTransactionModal({ transaction, onClose, onSuccess }) {
+  const [expenseKind, setExpenseKind] = useState(transaction.Type === 'EXPENSE' && transaction.Amount > 0 ? 'refund' : 'purchase')
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -9,7 +11,7 @@ export default function EditTransactionModal({ transaction, onClose, onSuccess }
   const [form, setForm] = useState({
     category_id: transaction.CategoryID,
     description: transaction.Description,
-    amount: transaction.Amount,
+    amount: Math.abs(transaction.Amount),
     type: transaction.Type,
     date: transaction.Date.split('T')[0],
     payment_method: transaction.PaymentMethod || '',
@@ -31,7 +33,7 @@ export default function EditTransactionModal({ transaction, onClose, onSuccess }
 
     const payload = {
       ...form,
-      amount: parseFloat(form.amount),
+      amount: signedAmount(form.amount, form.type, expenseKind),
     }
 
     // se for recorrente, deixa o Dashboard decidir o scope
@@ -57,7 +59,9 @@ export default function EditTransactionModal({ transaction, onClose, onSuccess }
   const isValid =
   form.description.trim() !== '' &&
   form.amount !== '' &&
-  parseFloat(form.amount) > 0 &&
+  Number.isFinite(Number(form.amount)) &&
+  Number(form.amount) >= 0.01 &&
+  Number(form.amount) <= 99999999.99 &&
   form.category_id !== '' &&
   form.date !== ''
 
@@ -83,6 +87,18 @@ export default function EditTransactionModal({ transaction, onClose, onSuccess }
             </button>
           </div>
 
+          {form.type === 'EXPENSE' && (
+            <div>
+              <label className="block text-xs text-gray-400 mb-1" htmlFor="expense-kind">Natureza da despesa</label>
+              <select id="expense-kind" value={expenseKind} onChange={e => setExpenseKind(e.target.value)}
+                className="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm border border-gray-700">
+                <option value="purchase">Gasto (saída)</option>
+                <option value="refund">Estorno / crédito (entrada)</option>
+              </select>
+              <p className="text-xs text-gray-400 mt-1">Informe o valor sem sinal. Estornos reduzem os gastos da categoria.</p>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs text-gray-400 mb-1">Descrição</label>
             <input name="description" value={form.description} onChange={handleChange} required
@@ -92,7 +108,7 @@ export default function EditTransactionModal({ transaction, onClose, onSuccess }
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs text-gray-400 mb-1">Valor</label>
-              <input name="amount" value={form.amount} onChange={handleChange} required type="number" step="0.01" min="0"
+              <input name="amount" value={form.amount} onChange={handleChange} required type="number" step="0.01" min="0.01" max="99999999.99"
                 className="w-full bg-gray-800 text-white rounded-lg px-3 py-2 text-sm border border-gray-700 focus:outline-none focus:border-violet-500" />
             </div>
             <div>

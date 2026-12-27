@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { chartAmount } from '../utils/transactionAmounts'
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, Cell, PieChart, Pie, Legend
@@ -6,6 +7,19 @@ import {
 
 const formatCurrency = (value) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+function CustomTooltip({ active, payload, color }) {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs">
+          <p className="text-white font-medium">{payload[0].payload.name}</p>
+          <p style={{ color }}>{formatCurrency(payload[0].value)}</p>
+        </div>
+      )
+    }
+    return null
+}
+
 
 export default function CategoryChart({ transactions, categories }) {
   const [view, setView] = useState('EXPENSE')
@@ -21,16 +35,16 @@ export default function CategoryChart({ transactions, categories }) {
 
   const getCategoryAndChildren = (parentId) => {
     const children = getChildren(parentId)
-    return children.length === 0 ? [parentId] : children.map(c => c.ID)
+    return [parentId, ...children.map(c => c.ID)]
   }
 
   const chartData = parents.map(parent => {
     const ids = getCategoryAndChildren(parent.ID)
     const total = transactions
       .filter(t => t.Type === view && ids.includes(t.CategoryID))
-      .reduce((acc, t) => acc + t.Amount, 0)
+      .reduce((acc, t) => acc + chartAmount(t), 0)
     return { name: parent.Name, total, id: parent.ID }
-  }).filter(d => d.total > 0)
+  }).filter(d => d.total !== 0)
 
   const drillData = selected
     ? (() => {
@@ -39,23 +53,11 @@ export default function CategoryChart({ transactions, categories }) {
         return children.map(child => {
           const total = transactions
             .filter(t => t.CategoryID === child.ID)
-            .reduce((acc, t) => acc + t.Amount, 0)
+            .reduce((acc, t) => acc + chartAmount(t), 0)
           return { name: child.Name, total }
         }).filter(d => d.total > 0)
       })()
     : []
-
-  const CustomTooltip = ({ active, payload }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs">
-          <p className="text-white font-medium">{payload[0].payload.name}</p>
-          <p style={{ color: mainColor }}>{formatCurrency(payload[0].value)}</p>
-        </div>
-      )
-    }
-    return null
-  }
 
   const handleBarClick = (data) => {
     if (!data) return
@@ -91,7 +93,7 @@ export default function CategoryChart({ transactions, categories }) {
                     if (v >= 1000) return `R$${(v / 1000).toFixed(1)}k`
                     return `R$${v}`
                 }} />
-              <Tooltip content={<CustomTooltip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+              <Tooltip content={<CustomTooltip color={mainColor} />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
               <Bar dataKey="total" radius={[6, 6, 0, 0]} cursor="pointer"
                 onClick={(data) => handleBarClick(data)}
                 style={{ outline: 'none' }}>
@@ -133,7 +135,7 @@ export default function CategoryChart({ transactions, categories }) {
                         <Cell key={i} fill={subColors[i % subColors.length]} />
                       ))}
                     </Pie>
-                    <Tooltip content={<CustomTooltip />} />
+                    <Tooltip content={<CustomTooltip color={mainColor} />} />
                     <Legend formatter={(value) => <span className="text-xs text-gray-400">{value}</span>} />
                   </PieChart>
                 </ResponsiveContainer>

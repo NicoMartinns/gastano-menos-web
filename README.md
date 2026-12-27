@@ -63,3 +63,33 @@ The React Compiler is not enabled on this template because of its impact on dev 
 ## Expanding the ESLint configuration
 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+
+### Despesas e estornos
+
+No cadastro e edição, informe o valor sem sinal e selecione `Gasto (saída)` ou
+`Estorno / crédito (entrada)`. O frontend envia gastos negativos e créditos
+positivos com tipo `EXPENSE`; receitas continuam positivas. Estornos reduzem
+a despesa líquida da categoria e não aumentam as receitas. Totais negativos de
+despesas indicam créditos superiores aos gastos. O backend deve estar atualizado
+com a migration `000007_signed_expenses`; as versões precisam ser implantadas
+em conjunto, com gravações suspensas durante a migração.
+
+Execute `npm test` para validar os sinais enviados e os totais líquidos de
+compras, estornos parciais/totais e créditos superiores aos gastos.
+
+### Imagem para Compose
+
+O Compose integrado do backend seleciona a imagem do frontend por
+`${WEB_IMAGE:-gastano-web}:${IMAGE_TAG:-prod}`. Construa-a neste repositório com:
+
+```bash
+docker build --build-arg VITE_API_URL=/api -t gastano-web:qa .
+```
+
+Depois, no repositório do backend, execute
+`IMAGE_TAG=qa docker compose up -d --no-build`. O Nginx encaminha `/api` ao
+serviço `app` da mesma rede. Veja o README do backend para publicação em registry
+e cuidados com migrations. O serviço `web-prod` deste repositório também usa
+imagem pronta com a mesma seleção de tag, mas exige que `app` esteja acessível
+na rede do container. Prefira o Compose integrado para subir a aplicação completa.
+O serviço `web` de desenvolvimento continua utilizando `Dockerfile.dev`.

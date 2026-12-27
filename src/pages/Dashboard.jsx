@@ -7,6 +7,9 @@ import NewTransactionModal from '../components/NewTransactionModal'
 import CategoryChart from '../components/CategoryChart'
 import EditTransactionModal from '../components/EditTransactionModal'
 
+const isRecurringTransaction = (transaction) =>
+  Boolean(transaction.IsRecurring || transaction.RecurringOriginID)
+
 export default function Dashboard() {
   const navigate = useNavigate()
   const { user, logout } = useAuth()
@@ -23,6 +26,7 @@ export default function Dashboard() {
   const [recurringAction, setRecurringAction] = useState(null)
   const [filterPayment, setFilterPayment] = useState('')
   const [viewMode, setViewMode] = useState('all')
+  const [filterRecurrence, setFilterRecurrence] = useState('all')
 
   const monthNames = [
     'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
@@ -84,7 +88,7 @@ export default function Dashboard() {
     value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 
   const handleDelete = async (t) => {
-    if (t.IsRecurring || t.RecurringOriginID) {
+    if (isRecurringTransaction(t)) {
       setRecurringAction({ type: 'delete', transaction: t })
       return
     }
@@ -117,6 +121,8 @@ export default function Dashboard() {
   today.setHours(0, 0, 0, 0)
 
   const filteredTransactions = transactions
+    .filter(t => filterRecurrence === 'all' ||
+      (filterRecurrence === 'recurring' ? isRecurringTransaction(t) : !isRecurringTransaction(t)))
     .filter(t => filterType === 'ALL' || t.Type === filterType)
     .filter(t => filterCategory === '' || t.CategoryID === filterCategory)
     .filter(t => filterPayment === '' || t.Type === 'INCOME' || t.PaymentMethod === filterPayment)
@@ -305,8 +311,16 @@ export default function Dashboard() {
             <option value="cash">Dinheiro</option>
           </select>
 
-          {(filterType !== 'ALL' || filterCategory !== '' || filterPayment !== '') && (
-            <button onClick={() => { setFilterType('ALL'); setFilterCategory(''); setFilterPayment('') }}
+          <select aria-label="Filtrar por recorrência" value={filterRecurrence}
+            onChange={(e) => setFilterRecurrence(e.target.value)}
+            className="bg-gray-900 text-gray-300 text-xs rounded-lg px-3 py-1.5 border border-gray-800 focus:outline-none focus:border-violet-500">
+            <option value="all">Todas as recorrências</option>
+            <option value="recurring">Recorrentes</option>
+            <option value="single">Avulsas</option>
+          </select>
+
+          {(filterType !== 'ALL' || filterCategory !== '' || filterPayment !== '' || filterRecurrence !== 'all') && (
+            <button onClick={() => { setFilterType('ALL'); setFilterCategory(''); setFilterPayment(''); setFilterRecurrence('all') }}
               className="text-xs text-gray-500 hover:text-white transition-colors">
               Limpar filtros
             </button>
@@ -324,6 +338,8 @@ export default function Dashboard() {
             <div className="px-4 py-8 text-center text-gray-500 text-sm">Carregando...</div>
           ) : transactions.length === 0 ? (
             <div className="px-4 py-8 text-center text-gray-500 text-sm">Nenhuma transação neste mês</div>
+          ) : filteredTransactions.length === 0 ? (
+            <div className="px-4 py-8 text-center text-gray-500 text-sm">Nenhuma transação para os filtros selecionados</div>
           ) : (
             <ul className="divide-y divide-gray-800">
               {filteredTransactions.map(t => (
@@ -332,9 +348,13 @@ export default function Dashboard() {
                       <p className="text-sm font-medium mb-0.5">{t.Description}</p>
                       <p className="text-xs text-gray-500">
                         {t.Date.split('T')[0].split('-').reverse().join('/')} · {t.CategoryName}
-                        {t.IsRecurring && ' · Recorrente'}
                         {t.Type === 'EXPENSE' && t.Amount > 0 && ' · Estorno/crédito'}
                       </p>
+                      {isRecurringTransaction(t) && (
+                        <span className="inline-block mt-1 mr-1 px-1.5 py-0.5 rounded text-xs font-medium bg-violet-500/20 text-violet-400">
+                          Recorrente
+                        </span>
+                      )}
                       {t.PaymentMethod && (
                         <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-xs font-medium ${paymentColors[t.PaymentMethod]}`}>
                           {paymentLabels[t.PaymentMethod]}
@@ -373,7 +393,7 @@ export default function Dashboard() {
           transaction={editingTransaction}
           onClose={() => setEditingTransaction(null)}
           onSuccess={(formData) => {
-            if (editingTransaction.IsRecurring || editingTransaction.RecurringOriginID) {
+            if (isRecurringTransaction(editingTransaction)) {
               setEditingTransaction(null)
               setRecurringAction({ type: 'edit', transaction: editingTransaction, editData: formData })
             } else {
